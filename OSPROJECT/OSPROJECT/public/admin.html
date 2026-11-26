@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Orbitron:wght@700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="auth.css">
+  <title>Admin | SchedSim</title>
+  <style>
+    a.btn{text-decoration:none;display:inline-block}
+    .btn.danger{background:var(--bad);color:#2a0710;padding:6px 12px}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+    .stat{border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+    .stat b{display:block;font:700 1.7rem Orbitron,sans-serif;color:var(--cy)}
+    .stat small{color:var(--dim)}
+    .bar{height:6px;border-radius:4px;background:rgba(255,255,255,.08);margin-bottom:3px;min-width:80px}
+    .bar i{display:block;height:100%;border-radius:4px;background:var(--cy)}
+    .tag{font-size:.72rem;border:1px solid var(--cy);color:var(--cy);border-radius:8px;padding:1px 7px}
+    .scroll{overflow-x:auto}
+  </style>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <header class="nav"><div class="nav-in">
+    <a class="brand" href="index.html"><span class="logo"></span>SchedSim</a>
+    <div class="who"><a class="btn ghost" href="index.html">Back to simulator</a><button class="btn ghost" type="button" onclick="logout()">Log out</button></div>
+  </div></header>
+  <main>
+    <div class="hero"><h1>Admin dashboard</h1><p class="sub">Usage of the simulator across all accounts.</p></div>
+
+    <section class="card">
+      <h2>Overview</h2>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section class="card">
+      <h2>Popular algorithms</h2>
+      <p class="desc">Number of saved runs per algorithm, all users together.</p>
+      <div class="scroll"><table id="popular"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Runs in the last 7 days</h2>
+      <div class="scroll"><table id="days"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>Users</h2>
+      <p class="msg" id="msg" role="alert"></p>
+      <div class="scroll"><table id="users"></table></div>
+    </section>
+  </main>
+  <script src="sky.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    const g = id => document.getElementById(id);
+    const esc = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const when = d => d ? new Date(d).toLocaleString() : "-";
+
+    async function load() {
+      const me = await requireLogin();
+      if (!me) return;
+      if (me.role !== "admin") { location.replace("index.html"); return; }
+      const [o, u] = await Promise.all([api("admin/overview"), api("admin/users")]);
+      if (o.status === 401 || u.status === 401) { location.replace("login.html"); return; }
+      if (o.status === 403 || u.status === 403) { location.replace("index.html"); return; }
+      if (!o.ok || !u.ok) { g("msg").textContent = (o.data && o.data.error) || (u.data && u.data.error) || "Could not load the data."; return; }
+
+      const d = o.data;
+      g("stats").innerHTML = [["Users", d.totalUsers], ["Saved runs", d.totalRuns], ["New users (7 days)", d.newUsers7], ["Runs (7 days)", d.runs7]]
+        .map(x => `<div class="stat"><b>${x[1]}</b><small>${x[0]}</small></div>`).join("");
+
+      const maxRuns = Math.max(...d.popular.map(p => p.runs), 1);
+      g("popular").innerHTML = d.popular.length
+        ? "<tr><th>Algorithm</th><th>Runs</th><th>Avg waiting</th></tr>" + d.popular.map(p =>
+            `<tr><td>${esc(p.algorithm)}</td><td style="min-width:140px"><div class="bar"><i style="width:${(p.runs / maxRuns * 100).toFixed(0)}%"></i></div>${p.runs}</td><td>${p.avgWaiting.toFixed(2)}</td></tr>`).join("")
+        : "<tr><td>No runs yet.</td></tr>";
+
+      g("days").innerHTML = d.perDay.length
+        ? "<tr><th>Day</th><th>Runs</th></tr>" + d.perDay.map(x => `<tr><td>${esc(x.day)}</td><td>${x.runs}</td></tr>`).join("")
+        : "<tr><td>No runs in the last 7 days.</td></tr>";
+
+      g("users").innerHTML = "<tr><th>Name</th><th>Email</th><th>Role</th><th>Runs</th><th>Last run</th><th>Joined</th><th></th></tr>" +
+        u.data.items.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td>${x.role === "admin" ? '<span class="tag">admin</span>' : "user"}</td><td>${x.runs}</td><td>${esc(when(x.lastRun))}</td><td>${esc(when(x.createdAt))}</td>
+          <td>${x.role === "admin" ? "" : `<button class="btn danger" data-id="${esc(x.id)}" data-name="${esc(x.name)}">Delete</button>`}</td></tr>`).join("");
+    }
+
+    g("users").onclick = async e => {
+      const b = e.target.closest("button[data-id]");
+      if (!b) return;
+      if (!confirm("Delete " + b.dataset.name + " and all their runs and saved sets?")) return;
+      const r = await api("admin/users/" + b.dataset.id, "DELETE");
+      if (r.status === 401) { location.replace("login.html"); return; }
+      if (!r.ok) { g("msg").textContent = (r.data && r.data.error) || "Could not delete the user."; return; }
+      g("msg").textContent = "";
+      load();
+    };
+    load();
+  </script>
+</body>
+</html>

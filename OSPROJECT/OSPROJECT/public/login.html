@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Orbitron:wght@700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="auth.css">
+  <title>Log in | SchedSim</title>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <div class="split">
+    <aside class="side">
+      <a class="brand" href="login.html"><span class="logo"></span>SchedSim</a>
+      <div class="pitch">
+        <h2>See how the CPU shares its time</h2>
+        <p>Run 12 CPU scheduling algorithms on your own processes and read the result as a Gantt chart. Your runs are saved to your account.</p>
+        <div class="mini" aria-hidden="true">
+          <small><span>Gantt chart preview</span><span>Round robin, quantum 2</span></small>
+          <div class="bars">
+            <i style="--w:2;--k:0;background:#5ad8f7">P1</i><i style="--w:2;--k:1;background:#7a7dff">P2</i><i style="--w:2;--k:2;background:#c35bf5">P3</i><i style="--w:2;--k:3;background:#f255a8">P4</i><i style="--w:2;--k:4;background:#5ad8f7">P1</i><i style="--w:1;--k:5;background:#7a7dff">P2</i>
+          </div>
+          <div class="ticks"><span style="--w:2">0</span><span style="--w:2">2</span><span style="--w:2">4</span><span style="--w:2">6</span><span style="--w:2">8</span><span style="--w:1">10</span><span>11</span></div>
+        </div>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span><b>12 algorithms</b>Preemptive, non-preemptive and real-time (EDF, Rate Monotonic).</span></li>
+          <li><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span><b>Waiting, turnaround and response time</b>Calculated for every process, with the averages.</span></li>
+          <li><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span><b>Compare side by side</b>See which algorithm gives the lowest average waiting time.</span></li>
+        </ul>
+      </div>
+      <p class="legal">Operating Systems lab project</p>
+    </aside>
+    <main class="formside">
+      <form id="f" class="auth-form" novalidate>
+        <a class="brand mobile-brand" href="login.html"><span class="logo"></span>SchedSim</a>
+        <h1>Log in</h1>
+        <p class="lead">Welcome back. Enter your details to open the simulator.</p>
+
+        <label class="field">Email
+          <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+          <span class="err" id="emailErr"></span>
+        </label>
+        <label class="field">Password
+          <span class="pw"><input id="pass" type="password" autocomplete="current-password" placeholder="Your password"><button type="button">Show</button></span>
+          <span class="err" id="passErr"></span>
+        </label>
+
+        <div class="line">
+          <label class="check"><input id="remember" type="checkbox" checked>Keep me logged in</label>
+          <a href="forgot.html">Forgot password?</a>
+        </div>
+
+        <p id="msg" class="msg" role="alert"></p>
+        <button id="go" class="btn full" type="submit">Log in</button>
+        <div class="divider"></div>
+        <p class="switch" style="margin:0">Do not have an account? <a href="register.html">Create one</a></p>
+      </form>
+    </main>
+  </div>
+  <script src="sky.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    const g = id => document.getElementById(id);
+    api("auth/me").then(r => { if (r.ok) location.href = "index.html"; else if (r.status === 401) clearCache(); });
+    wirePw();
+    if (location.search.indexOf("registered") > -1) { g("msg").textContent = "Account created. Log in to continue."; g("msg").className = "msg ok"; }
+    if (location.search.indexOf("deleted") > -1) { g("msg").textContent = "Your account was deleted."; g("msg").className = "msg ok"; }
+    if (location.search.indexOf("reset") > -1) { g("msg").textContent = "Password changed. Log in with your new password."; g("msg").className = "msg ok"; }
+    g("f").onsubmit = async e => {
+      e.preventDefault();
+      g("msg").className = "msg"; g("msg").textContent = "";
+      setErr("email", validEmail(g("email").value) ? "" : "Enter a valid email address.");
+      setErr("pass", g("pass").value ? "" : "Enter your password.");
+      if (!validEmail(g("email").value) || !g("pass").value) return;
+      busy(g("go"), true, "Logging in...");
+      const err = await login(g("email").value, g("pass").value, g("remember").checked);
+      if (err) { g("msg").textContent = err; busy(g("go"), false, "Log in"); return; }
+      location.href = "index.html";
+    };
+  </script>
+</body>
+</html>

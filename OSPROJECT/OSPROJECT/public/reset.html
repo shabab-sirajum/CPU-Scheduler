@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Orbitron:wght@700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="auth.css">
+  <title>New password | SchedSim</title>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <div class="split">
+    <aside class="side">
+      <a class="brand" href="login.html"><span class="logo"></span>SchedSim</a>
+      <div class="pitch">
+        <h2>See how the CPU shares its time</h2>
+        <p>Run 12 CPU scheduling algorithms on your own processes and read the result as a Gantt chart. Your runs are saved to your account.</p>
+        <div class="mini" aria-hidden="true">
+          <small><span>Gantt chart preview</span><span>Round robin, quantum 2</span></small>
+          <div class="bars">
+            <i style="--w:2;--k:0;background:#5ad8f7">P1</i><i style="--w:2;--k:1;background:#7a7dff">P2</i><i style="--w:2;--k:2;background:#c35bf5">P3</i><i style="--w:2;--k:3;background:#f255a8">P4</i><i style="--w:2;--k:4;background:#5ad8f7">P1</i><i style="--w:1;--k:5;background:#7a7dff">P2</i>
+          </div>
+          <div class="ticks"><span style="--w:2">0</span><span style="--w:2">2</span><span style="--w:2">4</span><span style="--w:2">6</span><span style="--w:2">8</span><span style="--w:1">10</span><span>11</span></div>
+        </div>
+        <ul class="points">
+          <li><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span><b>12 algorithms</b>Preemptive, non-preemptive and real-time (EDF, Rate Monotonic).</span></li>
+          <li><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span><b>Waiting, turnaround and response time</b>Calculated for every process, with the averages.</span></li>
+          <li><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span><b>Compare side by side</b>See which algorithm gives the lowest average waiting time.</span></li>
+        </ul>
+      </div>
+      <p class="legal">Operating Systems lab project</p>
+    </aside>
+    <main class="formside">
+      <form id="f" class="auth-form" novalidate>
+        <a class="brand mobile-brand" href="login.html"><span class="logo"></span>SchedSim</a>
+        <h1>Choose a new password</h1>
+        <p class="lead">Pick a new password for your account.</p>
+
+        <label class="field">New password
+          <span class="pw"><input id="pass" type="password" autocomplete="new-password" placeholder="Create a new password"><button type="button">Show</button></span>
+          <ul class="rules">
+            <li>8 or more characters</li><li>Upper and lower case</li><li>At least one number</li><li>A symbol (optional)</li>
+          </ul>
+          <span class="err" id="passErr"></span>
+        </label>
+
+        <p id="msg" class="msg" role="alert"></p>
+        <button id="go" class="btn full" type="submit">Change password</button>
+        <div class="divider"></div>
+        <p class="switch" style="margin:0"><a href="login.html">Back to log in</a></p>
+      </form>
+    </main>
+  </div>
+  <script src="sky.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    const g = id => document.getElementById(id);
+    wirePw();
+    const token = new URLSearchParams(location.search).get("token") || "";
+    if (!/^[a-f0-9]{64}$/.test(token)) { g("msg").textContent = "This reset link is not valid. Ask for a new one on the Forgot password page."; g("go").disabled = true; }
+    g("pass").oninput = () => showRules(g("pass").value);
+    g("f").onsubmit = async e => {
+      e.preventDefault();
+      g("msg").className = "msg"; g("msg").textContent = "";
+      const ok = pwValid(g("pass").value);
+      setErr("pass", ok ? "" : "Use 8 or more characters with upper case, lower case and a number.");
+      if (!ok) return;
+      busy(g("go"), true, "Changing password...");
+      const err = await resetPassword(token, g("pass").value);
+      if (err) { g("msg").textContent = err; busy(g("go"), false, "Change password"); return; }
+      location.href = "login.html?reset=1";
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Orbitron:wght@700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="auth.css">
+  <title>My account | SchedSim</title>
+  <style>
+    a.btn{text-decoration:none;display:inline-block}
+    .btn.danger{background:var(--bad);color:#2a0710}
+    main{max-width:620px}
+    .card h2{margin-bottom:10px}
+  </style>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <header class="nav"><div class="nav-in">
+    <a class="brand" href="index.html"><span class="logo"></span>SchedSim</a>
+    <div class="who"><a class="btn ghost" href="index.html">Back to simulator</a><button class="btn ghost" type="button" onclick="logout()">Log out</button></div>
+  </div></header>
+  <main>
+    <div class="hero"><h1>My account</h1><p class="sub" id="email"></p></div>
+
+    <section class="card">
+      <h2>Profile</h2>
+      <form id="pf" novalidate>
+        <label class="field">Full name
+          <input id="name" type="text" autocomplete="name">
+          <span class="err" id="nameErr"></span>
+        </label>
+        <p id="pmsg" class="msg" role="alert"></p>
+        <button id="pgo" class="btn" type="submit">Save name</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Change password</h2>
+      <form id="wf" novalidate>
+        <label class="field">Current password
+          <span class="pw"><input id="cur" type="password" autocomplete="current-password"><button type="button">Show</button></span>
+          <span class="err" id="curErr"></span>
+        </label>
+        <label class="field">New password
+          <span class="pw"><input id="npw" type="password" autocomplete="new-password"><button type="button">Show</button></span>
+          <ul class="rules">
+            <li>8 or more characters</li><li>Upper and lower case</li><li>At least one number</li><li>A symbol (optional)</li>
+          </ul>
+          <span class="err" id="npwErr"></span>
+        </label>
+        <p id="wmsg" class="msg" role="alert"></p>
+        <button id="wgo" class="btn" type="submit">Change password</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Delete account</h2>
+      <p class="desc">This permanently deletes your account, your run history and your saved process sets. It cannot be undone.</p>
+      <form id="df" novalidate>
+        <label class="field">Your password
+          <span class="pw"><input id="dpw" type="password" autocomplete="current-password"><button type="button">Show</button></span>
+          <span class="err" id="dpwErr"></span>
+        </label>
+        <label class="check" style="margin-bottom:12px"><input id="dok" type="checkbox">I understand this cannot be undone.</label>
+        <p id="dmsg" class="msg" role="alert"></p>
+        <button id="dgo" class="btn danger" type="submit">Delete my account</button>
+      </form>
+    </section>
+  </main>
+  <script src="sky.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    const g = id => document.getElementById(id);
+    wirePw();
+    requireLogin().then(u => { if (u) { g("name").value = u.name; g("email").textContent = u.email; } });
+
+    g("pf").onsubmit = async e => {
+      e.preventDefault();
+      g("pmsg").className = "msg"; g("pmsg").textContent = "";
+      busy(g("pgo"), true, "Saving...");
+      const err = await updateProfile(g("name").value);
+      busy(g("pgo"), false, "Save name");
+      if (err) { g("pmsg").textContent = err; return; }
+      g("pmsg").textContent = "Name saved."; g("pmsg").className = "msg ok";
+    };
+
+    g("npw").oninput = () => showRules(g("npw").value);
+    g("wf").onsubmit = async e => {
+      e.preventDefault();
+      g("wmsg").className = "msg"; g("wmsg").textContent = "";
+      setErr("cur", g("cur").value ? "" : "Enter your current password.");
+      setErr("npw", pwValid(g("npw").value) ? "" : "Use 8 or more characters with upper case, lower case and a number.");
+      if (!g("cur").value || !pwValid(g("npw").value)) return;
+      busy(g("wgo"), true, "Changing...");
+      const err = await changePassword(g("cur").value, g("npw").value);
+      busy(g("wgo"), false, "Change password");
+      if (err) { g("wmsg").textContent = err; return; }
+      g("cur").value = ""; g("npw").value = ""; showRules("");
+      g("wmsg").textContent = "Password changed. Your other devices were logged out."; g("wmsg").className = "msg ok";
+    };
+
+    g("df").onsubmit = async e => {
+      e.preventDefault();
+      g("dmsg").textContent = "";
+      setErr("dpw", g("dpw").value ? "" : "Enter your password to confirm.");
+      if (!g("dpw").value) return;
+      if (!g("dok").checked) { g("dmsg").textContent = "Tick the box to confirm."; return; }
+      busy(g("dgo"), true, "Deleting...");
+      const err = await deleteAccount(g("dpw").value);
+      if (err) { g("dmsg").textContent = err; busy(g("dgo"), false, "Delete my account"); return; }
+      location.href = "login.html?deleted=1";
+    };
+  </script>
+</body>
+</html>
